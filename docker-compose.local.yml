@@ -1,0 +1,27 @@
+# 本地测试用：从当前工作区源码构建镜像，数据目录挂在本机 ./data
+# 用法：docker compose -f docker-compose.local.yml up -d --build
+services:
+  videoanalysis:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: videoanalysis:local
+    container_name: videoanalysis-local
+    restart: unless-stopped
+
+    ports:
+      - "8000:8000"
+
+    volumes:
+      - ./data:/app/data
+
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=5)"
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
