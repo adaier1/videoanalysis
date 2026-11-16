@@ -734,14 +734,23 @@ var COOKIE_TIPS={
   QQVideo:'配置后可解析会员清晰度对应的地址。',
   WeiBo:'未登录时部分微博视频只能解析到低清地址。'
 };
+/* 服务端按 VideoSource.value 存 Cookie（全小写：douyin / redbook…），
+   前端 SOURCES[].v 是枚举名（DouYin / RedBook…），两者必须转换后再比对，
+   否则保存成功、刷新后又显示「未配置」 */
+function cookieKey(s){
+  return String(s.v).toLowerCase();
+}
 function sourceName(v){
-  for(var i=0;i<SOURCES.length;i++){ if(SOURCES[i].v===v) return SOURCES[i].n; }
+  var want=String(v).toLowerCase();
+  for(var i=0;i<SOURCES.length;i++){
+    if(String(SOURCES[i].v).toLowerCase()===want) return SOURCES[i].n;
+  }
   return v;
 }
 /* 排序：已配置在前 → 常用平台按 COOKIE_PRI 顺序 → 其余保持 SOURCES 原序 */
 function cookieOrder(){
   return SOURCES.slice().sort(function(a,b){
-    var sa=!!state.cookies[a.v], sb=!!state.cookies[b.v];
+    var sa=!!state.cookies[cookieKey(a)], sb=!!state.cookies[cookieKey(b)];
     if(sa!==sb) return sa?-1:1;
     var ia=COOKIE_PRI.indexOf(a.v), ib=COOKIE_PRI.indexOf(b.v);
     if(ia!==ib) return (ia===-1?99:ia)-(ib===-1?99:ib);
@@ -762,9 +771,18 @@ function cookieCount(){
 async function loadCookies(){
   try{
     var d=await apiCall('/api/settings/cookies',{});
-    state.cookies=d.cookies||{};
+    state.cookies=normCookies(d.cookies);
     renderCookiePanel();
   }catch(e){ toast(e.msg,'bad'); }
+}
+/* 统一按小写 key 存放，兼容历史数据里可能出现的枚举名/大小写混用 */
+function normCookies(raw){
+  var out={};
+  Object.keys(raw||{}).forEach(function(k){
+    var v=raw[k];
+    if(v) out[String(k).toLowerCase()]=v;
+  });
+  return out;
 }
 function renderCookiePanel(){
   var box=$('cookieList');
@@ -773,7 +791,7 @@ function renderCookiePanel(){
   box.innerHTML='';
   var frag=document.createDocumentFragment();
   cookieOrder().forEach(function(s){
-    frag.appendChild(buildCookieRow(s,state.cookies[s.v]||''));
+    frag.appendChild(buildCookieRow(s,state.cookies[cookieKey(s)]||''));
   });
   box.appendChild(frag);
 }
@@ -843,7 +861,7 @@ function buildCookieEditor(s,val){
   var acts=document.createElement('div'); acts.className='ck-actions';
   var save=document.createElement('button');
   save.type='button'; save.className='ck-btn ck-btn--primary'; save.textContent='保存';
-  save.addEventListener('click',function(){ submitCookie(s.v,ta.value); });
+  save.addEventListener('click',function(){ submitCookie(cookieKey(s),ta.value); });
   var cancel=document.createElement('button');
   cancel.type='button'; cancel.className='ck-btn ck-btn--ghost'; cancel.textContent='取消';
   cancel.addEventListener('click',function(){ closeCookieEditor(); });
@@ -851,7 +869,7 @@ function buildCookieEditor(s,val){
   if(val){
     var clr=document.createElement('button');
     clr.type='button'; clr.className='ck-danger'; clr.textContent='清除 Cookie';
-    clr.addEventListener('click',function(){ submitCookie(s.v,''); });
+    clr.addEventListener('click',function(){ submitCookie(cookieKey(s),''); });
     acts.appendChild(clr);
   }
   ed.appendChild(lab); ed.appendChild(ta); ed.appendChild(help); ed.appendChild(acts);
@@ -870,14 +888,15 @@ function closeCookieEditor(){
   renderCookiePanel();
 }
 async function submitCookie(source,cookie){
+  var key=String(source||'').toLowerCase();
   var val=String(cookie||'').trim();
-  if(!val && !state.cookies[source]){ toast('请先粘贴 Cookie 内容再保存','bad'); return; }
-  try{ await apiPost('/api/settings/cookies',{source:source,cookie:val}); }
+  if(!val && !state.cookies[key]){ toast('请先粘贴 Cookie 内容再保存','bad'); return; }
+  try{ await apiPost('/api/settings/cookies',{source:key,cookie:val}); }
   catch(e){ toast(e.msg,'bad'); return; }
-  if(val) state.cookies[source]=val; else delete state.cookies[source];
+  if(val) state.cookies[key]=val; else delete state.cookies[key];
   state.openCookie=null;
   renderCookiePanel();
-  toast(val?'Cookie 已保存，解析时将自动携带':(sourceName(source)+' 的 Cookie 已清除'),'ok');
+  toast(val?'Cookie 已保存，解析时将自动携带':(sourceName(key)+' 的 Cookie 已清除'),'ok');
 }
 
 /* ===================== 模式与主题 ===================== */
