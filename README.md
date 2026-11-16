@@ -4,7 +4,7 @@
 
 ## 快速部署（Docker Compose）
 
-`docker-compose.yml`（不使用 env 变量，镜像来自 ghcr.io）：
+`docker-compose.yml`
 
 ```yaml
 services:
