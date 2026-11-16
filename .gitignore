@@ -174,3 +174,6 @@ uv.lock
 
 # agent-local config
 .claude/
+
+# 本地临时脚本 / 截图
+scratch/

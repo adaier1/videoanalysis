@@ -109,15 +109,18 @@ confidence: high
 | POST | `/login` | 登录表单（成功创建会话并写 Cookie） | `web.py:login_submit` | `web.py` |
 | POST | `/logout` | 退出登录（清除会话与 Cookie） | `web.py:logout` | `web.py` |
 | GET | `/healthz` | 容器健康检查（不受登录影响） | `web.py:healthz` | `web.py` |
-| GET | `/video/share/url/parse` | 分享链接解析 | `web.py:share_url_parse` | `web.py:75` |
-| GET | `/video/id/parse` | 视频 ID 解析 | `web.py:video_id_parse` | `web.py:98` |
+| GET | `/video/share/url/parse` | 分享链接解析（鉴权：登录态 / Basic Auth / API Key，MCP 内部调用走 API Key） | `web.py:share_url_parse` | `web.py:75` |
+| GET | `/video/id/parse` | 视频 ID 解析（鉴权同上） | `web.py:video_id_parse` | `web.py:98` |
+| GET/POST | `/mcp` | MCP 服务端点（Streamable HTTP），URL 参数 `?key=` 认证，只暴露 `parse_share_url` / `parse_video_id` / `set_cookie`（写 Cookie，只写不读） | `web.py:mcp`、`web.py:mcp_key_guard` | `scripts/probe_mcp.py` |
+| GET | `/api/mcp/config` | 查看 MCP 完整链接 + 客户端配置（受登录保护，自动生成 `mcp:<user>` 专用 Key） | `web.py:get_mcp_config` | `web.py` |
+| POST | `/api/mcp/key/reset` | 重置 MCP 专用 Key（旧链接立即失效，受登录保护） | `web.py:reset_mcp_key` | `web.py` |
 | GET/POST | `/api/shortcut/parse` | iOS 快捷指令解析（GET `?key&url` 或 POST `{key,url}`，返回 download_url+headers+media_type，视频与图集均支持（无视频时回退首图），仅 Key 鉴权） | `web.py:_shortcut_parse`（`shortcut_parse`/`shortcut_parse_get`） | `tests/test_shortcut_api.py` |
 | GET | `/api/shortcut/key` | 查看/自动生成当前登录用户 API Key（受登录保护） | `web.py:get_shortcut_key` | `web.py` |
 | POST | `/api/shortcut/key/reset` | 重置 API Key（旧 Key 立即失效，受登录保护） | `web.py:reset_shortcut_key` | `web.py` |
 | GET | `/api/settings/credentials` | 查看当前登录账号名称（受登录保护） | `web.py:get_credentials` | `web.py` |
 | POST | `/api/settings/credentials` | 修改账号名称与密码（受登录保护，成功后全部会话失效） | `web.py:set_credentials` |
 | GET | `/api/settings/cookies` | 查看已保存的平台 Cookie（受登录保护） | `web.py:get_cookies` |
-| POST | `/api/settings/cookies` | 保存/清除平台 Cookie（受登录保护，空 Cookie 即清除；来源必须是有效 VideoSource，长度限 8000） | `web.py:set_cookie` | `web.py` |
+| POST | `/api/settings/cookies` | 保存/清除平台 Cookie（登录态 / Basic Auth / API Key 均可写；读取只认登录态；空 Cookie 即清除；来源必须是有效 VideoSource，长度限 8000；保存仅回执 source+length） | `web.py:set_cookie` | `tests/test_cookie_store.py`、`tests/test_mcp_api.py` |
 | GET | `/api/events` | 系统事件日志（解析/登录/设置，受登录保护，倒序返回） | `web.py:get_events` | `tests/test_event_log.py` |
 | POST | `/api/events` | 记录前端本地校验失败（受登录保护，固定 parse/bad，消息限长 500） | `web.py:post_event` | `tests/test_event_log.py` |
 | MCP | `/mcp` | AI 工具集成 | FastApiMCP 自动注册 | `web.py:26-27,114` |

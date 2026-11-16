@@ -72,6 +72,7 @@ last_scanned_at: 2026-06-08
 | `PARSE_VIDEO_USERNAME` | 登录账号初始值（凭据文件缺失时生效；可运行时在设置页修改） | `auth_store.py` | 低 |
 | `PARSE_VIDEO_PASSWORD` | 登录密码初始值（凭据文件缺失时生效；可运行时在设置页修改） | `auth_store.py` | 低 |
 | `PARSE_VIDEO_PROXY` | HTTP/HTTPS 代理地址 | `utils.py:create_async_client()` | 中（需重启服务） |
+| `PARSE_VIDEO_PUBLIC_BASE_URL` | MCP 完整链接的对外地址（反代/公网场景） | `web.py:_public_base()` | 低（需重启服务） |
 | `pyproject.toml:dependencies` | 核心依赖声明 | 构建安装 | 中 |
 | `pyproject.toml:project.scripts` | CLI 入口点 | CLI 安装 | 中 |
 

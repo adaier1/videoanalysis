@@ -22,6 +22,7 @@ source_commit: dd55df3
 | `PARSE_VIDEO_PASSWORD` | 登录密码初始值（仅当凭据文件不存在时生效） | 是 | 不设置=默认 `admin123` | `auth_store.py` | `.env.example` |
 | `PARSE_VIDEO_PROXY` | HTTP/HTTPS 代理地址 | 是 | 不设置=直连 | `utils.py:create_async_client()` | `utils.py` |
 | `PARSE_VIDEO_DATA_DIR` | `api_keys.json` / `credentials.json` 存储目录 | 否 | `data`（容器内 `/app/data`，named volume 持久化） | `key_store.py`、`auth_store.py` | `.env.example` |
+| `PARSE_VIDEO_PUBLIC_BASE_URL` | MCP 完整链接对外地址（反代/公网 IP），不设置按请求头推断 | 否 | 不设置=按 `X-Forwarded-Proto`/`Host` 推断 | `web.py:_public_base()` | `web.py` |
 
 ## 安装依赖
 

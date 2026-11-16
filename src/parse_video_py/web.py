@@ -1,18 +1,23 @@
 import base64
 import dataclasses
+import os
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, Form, HTTPException, Request, status
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi import Body, Depends, FastAPI, Form, HTTPException, Query, Request, status
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from fastapi_mcp import FastApiMCP
 from pydantic import BaseModel
 
-from parse_video_py import VideoSource, parse_video_id, parse_video_share_url
-from parse_video_py import auth_store
-from parse_video_py import cookie_store
-from parse_video_py import event_log
-from parse_video_py import key_store
+from parse_video_py import (
+    VideoSource,
+    auth_store,
+    cookie_store,
+    event_log,
+    key_store,
+    parse_video_id,
+    parse_video_share_url,
+)
 from parse_video_py.parser.base import BaseParser
 from parse_video_py.utils import extract_url
 
@@ -27,7 +32,25 @@ def _get_templates_dir() -> str:
 
 app = FastAPI()
 
-mcp = FastApiMCP(app)
+# MCP 只暴露解析能力：Cookie / 账号 / 日志等管理接口绝不能变成 AI 可调用的工具
+MCP_TOOL_OPERATIONS = [
+    "parse_share_url",
+    "parse_video_id",
+    "set_cookie",
+]
+MCP_KEY_HEADER = "x-api-key"
+
+mcp = FastApiMCP(
+    app,
+    name="parse-video-py",
+    description=(
+        "多平台视频解析：传入分享链接或「平台 + 视频 ID」返回可下载的媒体直链；"
+        "需要登录态时可用 set_cookie 写入平台 Cookie（只写不读）。"
+    ),
+    include_operations=MCP_TOOL_OPERATIONS,
+    # ?key= 校验通过后由中间件注入 x-api-key，这里放行以便转发给内部解析接口
+    headers=["authorization", MCP_KEY_HEADER],
+)
 mcp.mount_http()
 
 templates = Jinja2Templates(directory=_get_templates_dir())
@@ -74,6 +97,66 @@ def require_login(request: Request) -> str:
 
 _auth_dependency = [Depends(require_login)]
 _key_owner_dependency = Depends(require_login)
+
+
+def require_api_access(request: Request) -> str:
+    """程序化访问鉴权：登录态 / Basic Auth / API Key（MCP、脚本）
+
+    只用于「解析」与「写入平台 Cookie」两类接口。
+    账号修改、日志、Cookie 读取等接口仍然只认 require_login，API Key 无法提权。
+    """
+    user = current_user(request)
+    if user is not None:
+        return user
+    key = request.headers.get(MCP_KEY_HEADER) or request.query_params.get("key", "")
+    owner = key_store.find_owner(key)
+    if owner is not None:
+        return owner
+    raise HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="未登录或 API Key 无效",
+        headers={"WWW-Authenticate": "Basic"},
+    )
+
+
+_parse_dependency = Depends(require_api_access)
+# Cookie 写入允许 API Key（MCP 的 set_cookie 工具），读取仍然不允许
+_cookie_write_dependency = Depends(require_api_access)
+
+
+@app.middleware("http")
+async def mcp_key_guard(request: Request, call_next):
+    """MCP 端点用 URL 参数 ?key= 认证，校验通过后把 Key 注入请求头
+
+    注入的 x-api-key 会被 FastApiMCP 转发给内部解析接口，
+    因此工具调用不需要客户端再额外配置请求头。
+    """
+    path = request.url.path.rstrip("/") or "/"
+    if path != "/mcp":
+        return await call_next(request)
+
+    key = request.query_params.get("key", "")
+    if key_store.find_owner(key) is None:
+        event_log.record("parse", "bad", "MCP 调用被拒绝：密钥无效", "")
+        return JSONResponse(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            content={
+                "jsonrpc": "2.0",
+                "id": None,
+                "error": {
+                    "code": -32001,
+                    "message": "MCP 密钥无效：请在设置页重新复制完整 MCP 链接",
+                },
+            },
+        )
+
+    existing = {name.decode("latin-1").lower() for name, _ in request.scope["headers"]}
+    if MCP_KEY_HEADER not in existing:
+        request.scope["headers"] = [
+            *request.scope["headers"],
+            (MCP_KEY_HEADER.encode(), key.encode()),
+        ]
+    return await call_next(request)
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -148,8 +231,19 @@ async def healthz():
     return {"status": "ok"}
 
 
-@app.get("/video/share/url/parse")
-async def share_url_parse(url: str, user: str = _key_owner_dependency):
+@app.get(
+    "/video/share/url/parse",
+    operation_id="parse_share_url",
+    summary="解析视频分享链接",
+    description=(
+        "传入抖音 / 快手 / 小红书 / B站 / 微博 等平台的分享链接（也支持整段分享文案），"
+        "返回视频直链、封面、标题、作者以及图集图片地址。"
+    ),
+)
+async def share_url_parse(
+    url: str = Query(..., description="分享链接，支持含链接的整段分享文案"),
+    user: str = _parse_dependency,
+):
     video_share_url = extract_url(url)
     if video_share_url is None:
         event_log.record("parse", "bad", f"未检测到有效的分享链接：{url}", user)
@@ -174,9 +268,19 @@ async def share_url_parse(url: str, user: str = _key_owner_dependency):
         }
 
 
-@app.get("/video/id/parse")
+@app.get(
+    "/video/id/parse",
+    operation_id="parse_video_id",
+    summary="按平台 + 视频 ID 解析",
+    description=(
+        "传入平台标识（如 douyin、kuaishou、bilibili、redbook）与视频 ID，返回视频直链。"
+        "部分平台不支持 ID 解析，小红书仅支持分享链接。"
+    ),
+)
 async def video_id_parse(
-    source: VideoSource, video_id: str, user: str = _key_owner_dependency
+    source: VideoSource,
+    video_id: str = Query(..., description="平台侧的视频 ID"),
+    user: str = _parse_dependency,
 ):
     try:
         video_info = await parse_video_id(source, video_id)
@@ -308,6 +412,49 @@ async def reset_shortcut_key(owner: str = _key_owner_dependency):
     }
 
 
+def _public_base(request: Request) -> str:
+    """MCP 完整链接的对外地址：优先环境变量，其次按请求头推断（兼容反向代理）"""
+    env = os.getenv("PARSE_VIDEO_PUBLIC_BASE_URL", "").strip().rstrip("/")
+    if env:
+        return env
+
+    proto = request.headers.get("x-forwarded-proto", request.url.scheme)
+    host = request.headers.get("x-forwarded-host") or request.headers.get("host")
+    if not host:
+        host = request.url.netloc
+    return f"{proto.split(',')[0].strip()}://{host.split(',')[0].strip()}"
+
+
+def _mcp_payload(request: Request, user: str) -> dict:
+    key = key_store.get_or_create_key(f"mcp:{user}")
+    url = f"{_public_base(request)}/mcp?key={key}"
+    return {
+        "url": url,
+        "key": key,
+        "tools": list(MCP_TOOL_OPERATIONS),
+        "config": {
+            "mcpServers": {
+                "parse-video": {
+                    "command": "npx",
+                    "args": ["-y", "mcp-remote", url],
+                }
+            }
+        },
+    }
+
+
+@app.get("/api/mcp/config")
+async def get_mcp_config(request: Request, user: str = _key_owner_dependency):
+    return {"code": 200, "msg": "ok", "data": _mcp_payload(request, user)}
+
+
+@app.post("/api/mcp/key/reset")
+async def reset_mcp_key(request: Request, user: str = _key_owner_dependency):
+    key_store.reset_key(f"mcp:{user}")
+    event_log.record("settings", "ok", "已重置 MCP 密钥", user)
+    return {"code": 200, "msg": "MCP 密钥已重置", "data": _mcp_payload(request, user)}
+
+
 class CredentialsRequest(BaseModel):
     username: str
     password: str
@@ -344,11 +491,6 @@ async def set_credentials(payload: CredentialsRequest):
     }
 
 
-class CookieRequest(BaseModel):
-    source: str
-    cookie: str
-
-
 MAX_COOKIE_LEN = 8000
 VALID_COOKIE_SOURCES = {source.value for source in VideoSource}
 
@@ -362,10 +504,23 @@ async def get_cookies():
     }
 
 
-@app.post("/api/settings/cookies")
-async def set_cookie(payload: CookieRequest, user: str = _key_owner_dependency):
-    source = payload.source.strip().lower()
-    cookie = payload.cookie.strip()
+@app.post(
+    "/api/settings/cookies",
+    operation_id="set_cookie",
+    summary="保存或清除某个平台的 Cookie",
+    description=(
+        "把某个平台的整串 Cookie 写入服务端，后续解析该平台时自动携带，可提升成功率与清晰度。"
+        "source 取平台标识（douyin / kuaishou / redbook / bilibili / weibo / qqvideo 等）；"
+        "cookie 传整串 Cookie 字符串（形如 a1=xxx; web_session=yyy），传空字符串表示清除该平台 Cookie。"
+    ),
+)
+async def set_cookie(
+    source: str = Body(..., description="平台标识，取值同 VideoSource，例如 redbook"),
+    cookie: str = Body(..., description="整串 Cookie；传空字符串表示清除该平台"),
+    user: str = _cookie_write_dependency,
+):
+    source = source.strip().lower()
+    cookie = cookie.strip()
     if source not in VALID_COOKIE_SOURCES:
         return {"code": 400, "msg": "无效的平台来源"}
     if len(cookie) > MAX_COOKIE_LEN:
@@ -378,7 +533,12 @@ async def set_cookie(payload: CookieRequest, user: str = _key_owner_dependency):
 
     cookie_store.set_cookie(source, cookie)
     event_log.record("settings", "ok", f"已保存 {source} 的 Cookie", user)
-    return {"code": 200, "msg": "Cookie 已保存", "data": {"source": source}}
+    # 只回执平台与长度，不回显 Cookie 内容
+    return {
+        "code": 200,
+        "msg": "Cookie 已保存",
+        "data": {"source": source, "length": len(cookie)},
+    }
 
 
 @app.get("/api/events")

@@ -73,6 +73,18 @@ confidence: high
 - Web 层捕获所有异常返回 `{"code": 500, "msg": str(err)}` → `web.py:91-95`
 - CLI 层区分单条失败和全部失败 → `cli/_parse.py:84-101`
 
+### 平台特例：小红书落地页判定
+
+小红书网页版对无 Cookie / 非桌面 UA 的请求会重定向，落地页决定解析结果，`parser/redbook.py:_ensure_not_blocked()` 先判落地页再看 `window.__INITIAL_STATE__`：
+
+| 落地页 | 页面数据特征 | 处理 |
+|---|---|---|
+| 正常笔记页 | `note.currentNoteId` 为笔记 ID | 继续解析 `noteDetailMap` |
+| 登录页（`/login`、`/website-login`） | `__INITIAL_STATE__` **没有 `note` 节点** | 报「要求登录后才能查看该笔记」，提示保存小红书 Cookie |
+| 风控 404 页（`/404`、`error_code=300031`） | 有 `note` 但 `currentNoteId == "undefined"` | 报「笔记暂时无法浏览」，提示链接失效 |
+
+> 曾被报为「分享链接解析失败：'note'」的线上错误，就是登录页缺 `note` 节点时的 `KeyError` 泄露。小红书解析器必须用 `.get()` 取页面字段，不要再写 `json_data["note"]` 这类下标访问。
+
 ### 修改风险
 
 - 修改 `video_source_info_mapping` 影响所有平台的 URL 路由
@@ -244,3 +256,55 @@ confidence: high
 ### 未确认事项
 
 - 多清晰度选择：现有 `VideoInfo` 仅单条 `video_url`，未实现清晰度参数
+
+---
+
+## 流程：MCP 服务（AI 调用解析能力）
+
+### 是否已确认
+
+- 状态：已确认
+- 证据来源：`web.py:mcp` / `web.py:mcp_key_guard` / `web.py:require_api_access`、`scripts/probe_mcp.py` 实测
+
+### 触发入口
+
+| 类型 | 路径/接口/命令 | 入口代码 |
+|---|---|---|
+| MCP（Streamable HTTP） | `POST {base}/mcp?key=<MCP Key>` | `web.py:mcp.mount_http()` |
+| 配置查看 | `GET /api/mcp/config`（受登录保护） | `web.py:get_mcp_config` |
+| 密钥重置 | `POST /api/mcp/key/reset`（受登录保护） | `web.py:reset_mcp_key` |
+
+### 执行链路
+
+1. 中间件 `mcp_key_guard` 只在 `path == /mcp` 生效：`?key=` 无效直接返回 401（JSON-RPC error `-32001`），不进入 MCP 传输层
+2. 校验通过后，把 Key 注入 ASGI 请求头 `x-api-key`；FastApiMCP 构造时 `headers=["authorization","x-api-key"]`，会把该头转发给内部接口
+3. 工具调用实际打到 `/video/share/url/parse`、`/video/id/parse` 或 `/api/settings/cookies`，由 `require_api_access` 认 API Key（登录态 / Basic Auth 也放行）
+4. 工具集合由 `include_operations=["parse_share_url","parse_video_id","set_cookie"]` 白名单限定，`setup_server()` 在路由全部注册后重建工具时同样按白名单过滤
+
+### 工具清单
+
+| MCP 工具 | 落到哪个接口 | 参数 | 说明 |
+|---|---|---|---|
+| `parse_share_url` | `GET /video/share/url/parse` | `url` | 分享链接 / 整段分享文案 → 直链、封面、作者、图集 |
+| `parse_video_id` | `GET /video/id/parse` | `source`、`video_id` | 平台 + 视频 ID 解析 |
+| `set_cookie` | `POST /api/settings/cookies` | `source`、`cookie` | 写入平台 Cookie（`cookie=""` 即清除）；只回执 `source` + `length`，**不回显 Cookie 内容** |
+
+### 权限边界（重要）
+
+- 解析与 Cookie 写入走 `require_api_access`（登录态 / Basic / API Key）；**Cookie 读取、账号修改、日志、Key 管理仍只认 `require_login`**
+- 实测：带 `x-api-key` 请求 `GET /api/settings/cookies`、`POST /api/settings/credentials` 均 401；`tools/call` 调 `get_cookies` 返回 `Unknown tool`
+- 「只写不读」是刻意设计：AI 能配 Cookie 提升解析成功率，但登录态不会被回显到对话或客户端日志里
+- 改 `include_operations` 前必须确认没把 `get_cookies` / `set_credentials` 放进来
+- MCP Key 与快捷指令 Key 分属不同 owner（`mcp:<user>` / `<user>`），`find_owner()` 两者都认
+
+### 配置项
+
+| 配置项 | 用途 | 读取位置 |
+|---|---|---|
+| `PARSE_VIDEO_PUBLIC_BASE_URL` | MCP 完整链接的对外地址（反代 / 公网 IP 场景），不设置则按 `X-Forwarded-Proto`/`Host` 推断 | `web.py:_public_base()` |
+
+### 修改风险
+
+- 中间件按路径精确匹配 `/mcp`，改挂载路径（`mount_http(mount_path=...)`）必须同步改中间件
+- Key 走 URL 查询串，会进入访问日志与 Referer；这是「复制即用」的取舍，泄露后只能在设置页重置
+
