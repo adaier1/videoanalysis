@@ -2,6 +2,7 @@ import base64
 import dataclasses
 import os
 from pathlib import Path
+from typing import Any, Dict, List
 
 from fastapi import Body, Depends, FastAPI, Form, HTTPException, Query, Request, status
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
@@ -14,6 +15,7 @@ from parse_video_py import (
     auth_store,
     cookie_store,
     event_log,
+    history_store,
     key_store,
     parse_video_id,
     parse_video_share_url,
@@ -56,6 +58,7 @@ mcp.mount_http()
 templates = Jinja2Templates(directory=_get_templates_dir())
 
 event_log.load()
+history_store.load()
 
 
 SESSION_COOKIE = "pv_session"
@@ -122,6 +125,33 @@ def require_api_access(request: Request) -> str:
 _parse_dependency = Depends(require_api_access)
 # Cookie 写入允许 API Key（MCP 的 set_cookie 工具），读取仍然不允许
 _cookie_write_dependency = Depends(require_api_access)
+
+# MCP 密钥统一以 mcp:<用户> 为 owner 存储，因此从 owner 就能区分调用来源
+MCP_OWNER_PREFIX = "mcp:"
+
+
+def _display_user(owner: str) -> str:
+    """历史里展示真实账号，去掉 MCP 密钥的 owner 前缀"""
+    if owner.startswith(MCP_OWNER_PREFIX):
+        return owner.split(":", 1)[1]
+    return owner
+
+
+def _channel_of(request: Request, owner: str) -> str:
+    """解析来源：登录态=网页；mcp: 密钥=AI 客户端；其余密钥/Basic=脚本 API"""
+    if _session_user(request) is not None:
+        return "web"
+    if owner.startswith(MCP_OWNER_PREFIX):
+        return "mcp"
+    return "api"
+
+
+def _record_history(**kwargs: Any) -> None:
+    """历史只是附加信息：写失败也不能让已成功的解析变成错误响应"""
+    try:
+        history_store.add(**kwargs)
+    except Exception:  # noqa: BLE001 - 有意吞掉，history_store 内部已做持久化兜底
+        pass
 
 
 @app.middleware("http")
@@ -241,6 +271,7 @@ async def healthz():
     ),
 )
 async def share_url_parse(
+    request: Request,
     url: str = Query(..., description="分享链接，支持含链接的整段分享文案"),
     user: str = _parse_dependency,
 ):
@@ -255,6 +286,13 @@ async def share_url_parse(
     try:
         video_info = await parse_video_share_url(video_share_url)
         event_log.record("parse", "ok", f"分享链接解析成功：{video_share_url}", user)
+        _record_history(
+            channel=_channel_of(request, user),
+            mode="share",
+            label=url,
+            user=_display_user(user),
+            data=dataclasses.asdict(video_info),
+        )
         return {
             "code": 200,
             "msg": "解析成功",
@@ -278,6 +316,7 @@ async def share_url_parse(
     ),
 )
 async def video_id_parse(
+    request: Request,
     source: VideoSource,
     video_id: str = Query(..., description="平台侧的视频 ID"),
     user: str = _parse_dependency,
@@ -286,6 +325,14 @@ async def video_id_parse(
         video_info = await parse_video_id(source, video_id)
         event_log.record(
             "parse", "ok", f"ID 解析成功：{source.value} / {video_id}", user
+        )
+        _record_history(
+            channel=_channel_of(request, user),
+            mode="id",
+            label=video_id,
+            user=_display_user(user),
+            source=source.value,
+            data=dataclasses.asdict(video_info),
         )
         return {
             "code": 200,
@@ -359,6 +406,13 @@ async def _shortcut_parse(key: str, url: str) -> dict:
         return _shortcut_error(400, "parse_failed", "解析成功但没有可用的下载地址")
 
     event_log.record("parse", "ok", f"快捷指令解析成功：{share_url}", owner)
+    _record_history(
+        channel="shortcut",
+        mode="share",
+        label=share_url,
+        user=_display_user(owner),
+        data=dataclasses.asdict(video_info),
+    )
 
     headers = dict(video_info.headers or {})
     headers.setdefault("User-Agent", BaseParser.random_user_agent())
@@ -572,6 +626,47 @@ async def post_event(payload: EventRequest, user: str = _key_owner_dependency):
         "code": 200,
         "msg": "ok",
         "data": {"event": entry},
+    }
+
+
+@app.get("/api/history")
+async def get_history(
+    limit: int = history_store.MAX_ENTRIES, user: str = _key_owner_dependency
+):
+    return {
+        "code": 200,
+        "msg": "ok",
+        "data": {"entries": history_store.list_entries(limit)},
+    }
+
+
+class HistoryImportRequest(BaseModel):
+    entries: List[Dict[str, Any]]
+
+
+@app.post("/api/history/import")
+async def import_history(
+    payload: HistoryImportRequest, user: str = _key_owner_dependency
+):
+    """一次性迁移：把旧版浏览器 localStorage 里的历史并入服务端"""
+    added = history_store.import_entries(payload.entries)
+    if added:
+        event_log.record("settings", "ok", f"已迁移本地解析历史 {added} 条", user)
+    return {
+        "code": 200,
+        "msg": "ok",
+        "data": {"imported": added, "entries": history_store.list_entries()},
+    }
+
+
+@app.post("/api/history/clear")
+async def clear_history(user: str = _key_owner_dependency):
+    removed = history_store.clear()
+    event_log.record("settings", "ok", f"已清空解析历史（{removed} 条）", user)
+    return {
+        "code": 200,
+        "msg": "解析历史已清空",
+        "data": {"removed": removed},
     }
 
 

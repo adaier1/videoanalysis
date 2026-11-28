@@ -65,6 +65,8 @@ source_commit: dd55df3
 顶部导航栏为分段控制器（Segmented Control，圆角胶囊 + 浅灰底 + 细边框），位于品牌图标下方并与之对齐，含四个视图：主页（解析）、Cookie 管理（平台下拉 + Cookie 字符串文本域，保存/清除经 `GET/POST /api/settings/cookies`；B 站、腾讯视频、微博排在平台列表最前；已保存平台列表与计数显示；进入视图时加载）、日志（系统事件列表：时间/类型/状态/消息，来自 `GET /api/events`，进入视图时加载并每 10 秒自动刷新；解析失败在日志中显示失败原因，前端本地校验失败通过 `POST /api/events` 以「前端校验失败：…」记入）、设置（登录账号：显示当前账号 chip，可修改账号名称与密码并退出登录——保存后全部会话失效需重新登录；主题；iOS 快捷指令 API 卡片：展示含 Key 的完整调用地址 `origin/api/shortcut/parse?key=<key>&url=`，复制与重置按钮同一行），视图切换通过 `setView()` 控制 `#viewHome`/`#viewLogs`/`#viewSettings` 的显隐；主题存 localStorage（`auto`/`light`/`dark`）。
 页面请求依赖登录会话 Cookie（同源 fetch），API 返回 401 时前端跳转 `/login`。凭据不再存 localStorage。
 
+解析历史**不在浏览器**：服务端 `history_store.py` 在 `/video/share/url/parse`、`/video/id/parse`、`/api/shortcut/parse` 成功后写入 `data/history.jsonl`（只存标题/直链/图集等精简字段，剥离 headers），前端经 `GET /api/history` 读取、`POST /api/history/clear` 清空，每条带来源徽章（网页/MCP/API/快捷指令）。渠道判定在 `web.py:_channel_of()`：登录态=web，`mcp:` 前缀 Key=mcp，其余 Key/Basic=api，快捷指令端点固定 shortcut；日志页同时渲染 `user` 字段（MCP 记录显示 `mcp:<user>`）。旧版 localStorage `pv_history` 仅在首次进入时经 `POST /api/history/import` 迁移一次，成功后写 `pv_hist_migrated` 标记，此后不再读写 localStorage。
+
 ## 后端规则
 
 - 框架：FastAPI

@@ -120,6 +120,11 @@ a{color:var(--accent);text-decoration:none}
 .h-item-title{font-size:13.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .h-item-meta{font-size:12px;color:var(--ink-3);margin-top:2px}
 .h-item-actions{display:flex;gap:6px;flex:none}
+.ch-badge{display:inline-block;font-size:11px;font-weight:600;line-height:16px;padding:0 6px;border-radius:5px;margin-right:7px;vertical-align:1px;border:1px solid transparent}
+.ch-web{color:var(--accent);background:var(--tint)}
+.ch-mcp{color:#7a5af8;background:color-mix(in srgb,#7a5af8 13%,transparent)}
+.ch-api{color:var(--warn);background:color-mix(in srgb,var(--warn) 13%,transparent)}
+.ch-shortcut{color:var(--ink-2);background:var(--surface-2);border-color:var(--line)}
 .empty{border:1px dashed var(--line-strong);border-radius:var(--radius-s);padding:22px 14px;text-align:center;color:var(--ink-3);font-size:13.5px}
 /* ===================== 日志 ===================== */
 .log-item{display:flex;align-items:center;gap:10px;padding:10px 6px;border-top:1px solid var(--line)}
@@ -131,6 +136,7 @@ a{color:var(--accent);text-decoration:none}
 .log-time{flex:none;font-family:var(--mono);font-size:12px;color:var(--ink-3)}
 .log-type{flex:none;font-size:12px;font-weight:600;color:var(--accent);background:var(--tint);border-radius:999px;padding:3px 10px}
 .log-msg{flex:1;min-width:0;font-size:13.5px;overflow-wrap:anywhere}
+.log-user{flex:none;font-family:var(--mono);font-size:11.5px;color:var(--ink-3)}
 /* ===================== Cookie 管理（平台行卡片） ===================== */
 .ck-list{display:flex;flex-direction:column;gap:8px}
 .ck-row{border:1px solid var(--line);border-radius:var(--radius-s);background:var(--surface);transition:border-color .18s ease,box-shadow .18s ease}
@@ -305,6 +311,7 @@ a{color:var(--accent);text-decoration:none}
         <h3>解析历史 <span id="histCount" class="mono" style="font-size:12px;color:var(--ink-3)"></span></h3>
         <button class="mini-btn" id="btnClearHistory">清空</button>
       </div>
+      <p class="hint" style="margin:-4px 0 10px">记录保存在服务端（<span class="mono">data/history.jsonl</span>），网页、MCP、API、快捷指令的解析都会出现在这里。</p>
       <ul class="history-list" id="historyList"></ul>
       <div class="empty" id="historyEmpty">还没有解析记录</div>
     </section>
@@ -429,7 +436,7 @@ var SOURCES=[
   {v:'Twitter',n:'Twitter/X',d:['twitter.com','x.com','t.co','mobile.twitter.com']}
 ];
 
-var state={mode:'share',view:'home',parsing:false,lastData:null,cookies:{},openCookie:null};
+var state={mode:'share',view:'home',parsing:false,lastData:null,cookies:{},openCookie:null,history:[]};
 function $(id){ return document.getElementById(id); }
 function esc(s){ var d=document.createElement('div'); d.textContent=s==null?'':String(s); return d.innerHTML; }
 function handle401(){
@@ -544,25 +551,25 @@ async function loadCredentials(){
 async function runParse(){
   if(state.parsing) return;
   hideErr();
-  var path,params,label;
+  var path,params;
   if(state.mode==='share'){
     var raw=$('shareInput').value.trim();
     if(!raw){ showErr('请先粘贴分享链接。'); logFailure('未输入分享内容'); return; }
     var m=raw.match(/https?:\/\/[A-Za-z0-9._~:/?#\[\]@!$&'()*+,;=%-]+/);
     if(!m){ showErr('未检测到有效的分享链接（需要包含 http:// 或 https:// 开头的链接）。'); logFailure('未检测到有效链接：'+raw.slice(0,300)); return; }
     var url=m[0].replace(/[.,;:!?,;!?。，；！？]+$/,'');
-    path='/video/share/url/parse'; params={url:url}; label=raw;
+    path='/video/share/url/parse'; params={url:url};
   }else{
     var src=$('sourceSelect').value;
     var vid=$('idInput').value.trim();
     if(!vid){ showErr('请输入视频 ID。'); logFailure('未输入视频 ID'); return; }
-    path='/video/id/parse'; params={source:src,video_id:vid}; label=src+' / '+vid;
+    path='/video/id/parse'; params={source:src,video_id:vid};
   }
   setParsing(true);
   try{
     var data=await apiCall(path,params);
     renderResult(data);
-    addHistory({label:label,mode:state.mode,data:data});
+    await loadHistory();
     toast('解析成功','ok');
   }catch(e){
     showErr(e.msg||'解析失败。');
@@ -629,20 +636,55 @@ function renderResult(data){
   p.scrollIntoView({behavior:'smooth',block:'nearest'});
 }
 
-/* ===================== 历史 ===================== */
-function getHistory(){
-  try{ return JSON.parse(localStorage.getItem(LS_HIST)||'[]'); }catch(e){ return []; }
+/* ===================== 历史（服务端存储，网页 / MCP / API / 快捷指令共用） ===================== */
+var CHANNEL_LABEL={web:'网页',mcp:'MCP',api:'API',shortcut:'快捷指令'};
+var LS_HIST_MIGRATED='pv_hist_migrated';
+
+/* 平台名：优先用服务端记录的 VideoSource，其次按链接域名识别 */
+function platformOf(ent){
+  if(ent.source){ return sourceName(ent.source); }
+  var hit=detectPlatform(ent.label);
+  if(hit){ return hit.n; }
+  return ent.mode==='id'?'':'链接解析';
 }
-function addHistory(entry){
-  var h=getHistory();
-  entry.t=Date.now();
-  h.unshift(entry);
-  if(h.length>20) h=h.slice(0,20);
-  try{ localStorage.setItem(LS_HIST,JSON.stringify(h)); }catch(e){}
-  renderHistory();
+function channelBadge(ch){
+  var key=CHANNEL_LABEL[ch]?ch:'web';
+  var b=document.createElement('span');
+  b.className='ch-badge ch-'+key;
+  b.textContent=CHANNEL_LABEL[key];
+  return b;
+}
+async function loadHistory(){
+  try{
+    var d=await apiCall('/api/history',{});
+    state.history=(d&&d.entries)||[];
+    renderHistory();
+  }catch(e){
+    /* 历史加载失败不阻塞解析，保留上一次渲染结果 */
+  }
+}
+/* 旧版本历史存在浏览器 localStorage，首次进入时一次性并入服务端 */
+async function migrateLocalHistory(){
+  var raw=[];
+  try{ raw=JSON.parse(localStorage.getItem(LS_HIST)||'[]'); }catch(e){ raw=[]; }
+  try{
+    if(Array.isArray(raw) && raw.length){
+      await apiPost('/api/history/import',{entries:raw});
+    }
+    localStorage.setItem(LS_HIST_MIGRATED,'1');
+    localStorage.removeItem(LS_HIST);
+  }catch(e){
+    /* 迁移失败不改标记，下次进入重试 */
+  }
+}
+async function initHistory(){
+  var done=false;
+  try{ done=localStorage.getItem(LS_HIST_MIGRATED)==='1'; }catch(e){ done=true; }
+  if(!done){ await migrateLocalHistory(); }
+  await loadHistory();
 }
 function renderHistory(){
-  var h=getHistory();
+  var h=state.history||[];
   var list=$('historyList');
   list.innerHTML='';
   $('histCount').textContent=h.length?('('+h.length+')'):'';
@@ -654,7 +696,11 @@ function renderHistory(){
     var t=document.createElement('div'); t.className='h-item-title';
     t.textContent=data.title||ent.label||'解析记录';
     var m=document.createElement('div'); m.className='h-item-meta';
-    m.textContent=(ent.mode==='id'?'ID 解析':((detectPlatform(ent.label)||{n:'链接解析'}).n))+' · '+new Date(ent.t).toLocaleString();
+    m.appendChild(channelBadge(ent.channel));
+    var parts=[platformOf(ent)];
+    if(ent.mode==='id') parts.push('ID 解析');
+    parts.push(new Date(ent.t).toLocaleString());
+    m.appendChild(document.createTextNode(parts.filter(function(s){ return !!s; }).join(' · ')));
     main.appendChild(t); main.appendChild(m);
     var acts=document.createElement('div'); acts.className='h-item-actions';
     var copy=document.createElement('button'); copy.className='mini-btn'; copy.textContent='复制链接';
@@ -669,12 +715,20 @@ function renderHistory(){
       copyText(lines.join('\n'));
     });
     acts.appendChild(copy);
-    if(ent.mode==='share' && /^https?:\/\//i.test(ent.label||'')){
+    var canReplay=(ent.mode==='share' && /^https?:\/\//i.test(ent.label||'')) ||
+      (ent.mode==='id' && !!ent.label && !!optionForSource(ent.source));
+    if(canReplay){
       var rp=document.createElement('button'); rp.className='mini-btn'; rp.textContent='重新解析';
       rp.addEventListener('click',function(ev){
         ev.stopPropagation();
-        $('shareInput').value=ent.label;
-        setMode('share');
+        if(ent.mode==='id'){
+          $('sourceSelect').value=optionForSource(ent.source);
+          $('idInput').value=ent.label;
+          setMode('id');
+        }else{
+          $('shareInput').value=ent.label;
+          setMode('share');
+        }
         runParse();
       });
       acts.appendChild(rp);
@@ -682,6 +736,14 @@ function renderHistory(){
     li.appendChild(main); li.appendChild(acts);
     list.appendChild(li);
   });
+}
+/* 服务端存的是 VideoSource.value（douyin），<option> 的 value 是枚举名（DouYin） */
+function optionForSource(v){
+  var want=String(v||'').toLowerCase();
+  for(var i=0;i<SOURCES.length;i++){
+    if(String(SOURCES[i].v).toLowerCase()===want) return SOURCES[i].v;
+  }
+  return '';
 }
 
 /* ===================== 日志 ===================== */
@@ -710,7 +772,13 @@ function renderLogs(events){
     type.textContent=LOG_TYPES[ev.type]||ev.type||'事件';
     var msg=document.createElement('span'); msg.className='log-msg';
     msg.textContent=ev.message||'';
-    li.appendChild(dot); li.appendChild(time); li.appendChild(type); li.appendChild(msg);
+    li.appendChild(dot); li.appendChild(time); li.appendChild(type);
+    if(ev.user){
+      var usr=document.createElement('span'); usr.className='log-user';
+      usr.textContent=ev.user;
+      li.appendChild(usr);
+    }
+    li.appendChild(msg);
     list.appendChild(li);
   });
 }
@@ -967,9 +1035,15 @@ function bindEvents(){
     if(hit){ chip.textContent='已识别：'+hit.n; chip.hidden=false; }
     else{ chip.hidden=true; }
   });
-  $('btnClearHistory').addEventListener('click',function(){
-    try{ localStorage.setItem(LS_HIST,'[]'); }catch(e){}
-    renderHistory(); toast('历史已清空','ok');
+  $('btnClearHistory').addEventListener('click',async function(){
+    if(!(state.history||[]).length){ toast('历史已经是空的','ok'); return; }
+    if(!window.confirm('确定清空全部解析历史？网页 / MCP / API / 快捷指令的记录会一起删除，且不可恢复。')) return;
+    try{
+      await apiPost('/api/history/clear');
+      state.history=[];
+      renderHistory();
+      toast('历史已清空','ok');
+    }catch(e){ toast(e.msg,'bad'); }
   });
   $('btnRefreshLogs').addEventListener('click',loadLogs);
   setInterval(function(){ if(state.view==='logs' && !document.hidden) loadLogs(); },10000);
@@ -1036,7 +1110,7 @@ function init(){
   $('cookieTotal').textContent=SOURCES.length;
 
   bindEvents();
-  renderHistory();
+  initHistory();
   loadCredentials();
   checkServer();
 }

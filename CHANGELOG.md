@@ -6,6 +6,7 @@
 
 ### 新增功能
 
+- **解析历史改为服务端存储**：新增 `history_store.py` 与 `data/history.jsonl`（上限 200 条，启动载入、写入时整文件原子替换），网页、MCP、API、iOS 快捷指令的解析成功记录共用同一份历史；每条带来源徽章（网页/MCP/API/快捷指令）。新增 `GET /api/history`、`POST /api/history/clear`、`POST /api/history/import`（迁移旧版浏览器历史，按 label/mode/t 去重）；`GET /api/events` 日志页补渲染 `user` 字段，可区分 `mcp:<user>` 与网页操作；新增测试 `tests/test_history_api.py`
 - **WebUI 登录功能**：打开网页需登录，默认账号 `admin` / `admin123`；登录页 `templates/login.html`，会话 HttpOnly Cookie（7 天）
 - **设置页修改账号名称与密码**：`GET/POST /api/settings/credentials`，凭据持久化到 `data/credentials.json`，保存后全部会话失效需重新登录；新增退出登录（`POST /logout`）
 - **凭据存储模块 `auth_store.py`**：凭据文件优先，环境变量 `PARSE_VIDEO_USERNAME`/`PARSE_VIDEO_PASSWORD` 仅作为文件缺失时的初始值；校验保持 `secrets.compare_digest()`
