@@ -233,14 +233,40 @@ def test_shortcut_parse_success_without_parser_headers_falls_back_to_ua():
 
 
 def test_shortcut_key_get_creates_and_reset_rotates():
+    c = TestClient(app)
     with tempfile.TemporaryDirectory() as d:
         with patch.dict(os.environ, {"PARSE_VIDEO_DATA_DIR": d}):
-            data = client.get("/api/shortcut/key", auth=AUTH).json()["data"]
+            # 密钥接口只认网页会话，Basic Auth 一律 403
+            login = c.post(
+                "/login",
+                data={"username": "admin", "password": "admin123"},
+                follow_redirects=False,
+            )
+            assert login.status_code == 303
+            data = c.get("/api/shortcut/key").json()["data"]
             assert data["owner"] == "admin"
             key1 = data["key"]
-            key2 = client.post("/api/shortcut/key/reset", auth=AUTH).json()["data"][
-                "key"
-            ]
+            key2 = c.post("/api/shortcut/key/reset").json()["data"]["key"]
             assert key1 != key2
             assert key_store.find_owner(key1) is None
             assert key_store.find_owner(key2) == "admin"
+
+
+def test_shortcut_key_rejects_basic_auth():
+    """密钥只能在网页控制端获取：Basic Auth / API Key 都不能读或重置"""
+    c = TestClient(app)
+    key = key_store.get_or_create_key("admin")
+
+    for method, path in (
+        ("get", "/api/shortcut/key"),
+        ("post", "/api/shortcut/key/reset"),
+    ):
+        res = getattr(c, method)(path, auth=AUTH)
+        assert res.status_code == 403
+        assert "网页" in res.json()["detail"]
+
+        res = getattr(c, method)(path, headers={"x-api-key": key})
+        assert res.status_code == 401
+
+    # 被拒绝的调用不能把 Key 换掉
+    assert key_store.find_owner(key) == "admin"

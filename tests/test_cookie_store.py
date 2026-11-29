@@ -30,10 +30,19 @@ def test_set_get_delete_persists():
     assert cookie_store.get_cookie("bilibili") == ""
 
 
-def test_get_cookies_requires_login():
+def test_get_cookies_requires_web_session():
     client = TestClient(app)
     assert client.get("/api/settings/cookies").status_code == 401
-    response = client.get("/api/settings/cookies", auth=AUTH)
+    # Basic Auth 也不能读 Cookie 内容：只允许网页会话
+    assert client.get("/api/settings/cookies", auth=AUTH).status_code == 403
+
+    login = client.post(
+        "/login",
+        data={"username": "admin", "password": "admin123"},
+        follow_redirects=False,
+    )
+    assert login.status_code == 303
+    response = client.get("/api/settings/cookies")
     assert response.status_code == 200
     assert response.json()["data"]["cookies"] == {}
 

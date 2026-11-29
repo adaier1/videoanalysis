@@ -495,7 +495,7 @@ async function apiCall(path,params){
   try{ j=await res.json(); }
   catch(e){ throw {msg:'服务返回异常（状态 '+res.status+'）。'}; }
   if(!j || j.code!==200){
-    throw {msg:(j&&j.msg)?j.msg:'解析失败，请检查链接是否有效或稍后重试。'};
+    throw {msg:(j&&(j.msg||j.detail))?(j.msg||j.detail):'解析失败，请检查链接是否有效或稍后重试。'};
   }
   return j.data;
 }
@@ -516,7 +516,7 @@ async function apiPost(path,body){
   try{ j=await res.json(); }
   catch(e){ throw {msg:'服务返回异常（状态 '+res.status+'）。'}; }
   if(!j || j.code!==200){
-    throw {msg:(j&&j.msg)?j.msg:'请求失败。'};
+    throw {msg:(j&&(j.msg||j.detail))?(j.msg||j.detail):'请求失败。'};
   }
   return j.data;
 }

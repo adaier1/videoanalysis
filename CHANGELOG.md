@@ -23,6 +23,11 @@
 - **错误信息更明确**：接口返回 JSON 错误或非 JSON（风控、已删除、受保护）时给出对应提示，不再统一报"没有找到视频或图片"；新增 `tests/test_twitter.py` 媒体提取用例
 - **Cookie 长度上限从 4000 提高到 8000**：浏览器复制的抖音等平台完整 Cookie 串常常超过 4 KB 被拒绝；8000 与常见反向代理单请求头缓冲（8 KB）一致
 
+### 安全加固
+
+- **密钥接口只允许网页会话**：`GET /api/shortcut/key`、`GET /api/mcp/config`、`POST /api/shortcut/key/reset`、`POST /api/mcp/key/reset` 会直接返回密钥，此前接受 Basic Auth 等于账号密码即可取 Key；改用新增的 `web.py:require_web_session` 依赖后只认会话 Cookie——Basic Auth 返回 403（凭据有效但非网页登录），API Key / 未登录返回 401，脚本无法再通过接口取密钥。前端 `apiCall`/`apiPost` 的错误文案兼容读取响应 `detail`。新增测试 `test_shortcut_key_rejects_basic_auth`、`TestMcpConfigEndpoint.test_config_rejects_basic_auth`、`test_config_rejects_api_key`，既有取 Key 用例改为会话登录
+- **Cookie 读取同样收口到网页会话**：`GET /api/settings/cookies` 会返回 Cookie 明文，此前只要求登录（Basic Auth 可取），现改用 `require_web_session`——Basic 403、API Key 401；写入（`POST /api/settings/cookies`，即 MCP `set_cookie`）不受影响，仍只回执平台与长度、不回显内容。`test_cookie_store.py:test_get_cookies_requires_web_session` 覆盖
+
 ## [v0.0.3] - 2026-04-19
 
 ### 新增功能

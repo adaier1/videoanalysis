@@ -98,8 +98,30 @@ def require_login(request: Request) -> str:
     return user
 
 
+def require_web_session(request: Request) -> str:
+    """密钥 / Cookie 内容只允许网页登录态（会话 Cookie）
+
+    这几个接口会把 Key 或平台 Cookie 明文回给调用方。如果继续接受 Basic Auth，
+    脚本拿账号密码就能直接拉走，「只能在网页控制端查看」就不成立，因此这里只认会话。
+    """
+    user = _session_user(request)
+    if user is not None:
+        return user
+    if _basic_user(request) is not None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="该内容仅可在网页控制端（设置页）查看，请登录网页后操作",
+        )
+    raise HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="未登录或登录已过期",
+        headers={"WWW-Authenticate": "Basic"},
+    )
+
+
 _auth_dependency = [Depends(require_login)]
 _key_owner_dependency = Depends(require_login)
+_session_dependency = Depends(require_web_session)
 
 
 def require_api_access(request: Request) -> str:
@@ -447,7 +469,7 @@ async def shortcut_parse_get(key: str, url: str):
 
 
 @app.get("/api/shortcut/key")
-async def get_shortcut_key(owner: str = _key_owner_dependency):
+async def get_shortcut_key(owner: str = _session_dependency):
     key = key_store.get_or_create_key(owner)
     return {
         "code": 200,
@@ -457,7 +479,7 @@ async def get_shortcut_key(owner: str = _key_owner_dependency):
 
 
 @app.post("/api/shortcut/key/reset")
-async def reset_shortcut_key(owner: str = _key_owner_dependency):
+async def reset_shortcut_key(owner: str = _session_dependency):
     key = key_store.reset_key(owner)
     return {
         "code": 200,
@@ -498,12 +520,12 @@ def _mcp_payload(request: Request, user: str) -> dict:
 
 
 @app.get("/api/mcp/config")
-async def get_mcp_config(request: Request, user: str = _key_owner_dependency):
+async def get_mcp_config(request: Request, user: str = _session_dependency):
     return {"code": 200, "msg": "ok", "data": _mcp_payload(request, user)}
 
 
 @app.post("/api/mcp/key/reset")
-async def reset_mcp_key(request: Request, user: str = _key_owner_dependency):
+async def reset_mcp_key(request: Request, user: str = _session_dependency):
     key_store.reset_key(f"mcp:{user}")
     event_log.record("settings", "ok", "已重置 MCP 密钥", user)
     return {"code": 200, "msg": "MCP 密钥已重置", "data": _mcp_payload(request, user)}
@@ -549,8 +571,13 @@ MAX_COOKIE_LEN = 8000
 VALID_COOKIE_SOURCES = {source.value for source in VideoSource}
 
 
-@app.get("/api/settings/cookies", dependencies=_auth_dependency)
+@app.get("/api/settings/cookies", dependencies=[_session_dependency])
 async def get_cookies():
+    """Cookie 内容只允许网页登录态读取
+
+    浏览器里 Basic Auth 是隐式携带的（同域请求会复用账号密码），一旦放开 Basic，
+    等于任何知道账号密码的脚本都能把 Cookie 全部拉走，所以这里只认会话 Cookie。
+    """
     return {
         "code": 200,
         "msg": "ok",

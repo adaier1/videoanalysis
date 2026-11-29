@@ -127,18 +127,40 @@ class TestApiKeyScope:
 
 
 class TestMcpConfigEndpoint:
-    """设置页要拿到完整链接与客户端配置"""
+    """设置页要拿到完整链接与客户端配置；密钥只允许网页会话读取"""
+
+    def _login(self, client):
+        res = client.post(
+            "/login",
+            data={"username": "admin", "password": "admin123"},
+            follow_redirects=False,
+        )
+        assert res.status_code == 303
+        return client
 
     def test_config_requires_login(self, client):
         res = client.get("/api/mcp/config")
         assert res.status_code == 401
 
+    def test_config_rejects_basic_auth(self, client):
+        """脚本拿账号密码也不能通过接口取 MCP 密钥"""
+        res = client.get("/api/mcp/config", auth=("admin", "admin123"))
+        assert res.status_code == 403
+        assert "网页" in res.json()["detail"]
+
+        res = client.post("/api/mcp/key/reset", auth=("admin", "admin123"))
+        assert res.status_code == 403
+
+    def test_config_rejects_api_key(self, client):
+        res = client.get(
+            "/api/mcp/config",
+            headers={"x-api-key": key_store.get_or_create_key("mcp:admin")},
+        )
+        assert res.status_code == 401
+
     def test_config_contains_key_and_url(self, client):
-        username, password = "admin", "admin123"
-        with patch(
-            "parse_video_py.web.auth_store.verify_credentials", return_value=True
-        ):
-            res = client.get("/api/mcp/config", auth=(username, password))
+        self._login(client)
+        res = client.get("/api/mcp/config")
         assert res.status_code == 200
         data = res.json()["data"]
         assert data["url"].endswith(f"/mcp?key={data['key']}")
@@ -148,8 +170,6 @@ class TestMcpConfigEndpoint:
     @pytest.mark.parametrize("base", ["http://example.com:8080"])
     def test_public_base_env_override(self, client, monkeypatch, base):
         monkeypatch.setenv("PARSE_VIDEO_PUBLIC_BASE_URL", base)
-        with patch(
-            "parse_video_py.web.auth_store.verify_credentials", return_value=True
-        ):
-            res = client.get("/api/mcp/config", auth=("admin", "admin123"))
+        self._login(client)
+        res = client.get("/api/mcp/config")
         assert res.json()["data"]["url"].startswith(base + "/mcp?key=")
