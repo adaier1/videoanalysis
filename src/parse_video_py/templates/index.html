@@ -138,49 +138,61 @@ a{color:var(--accent);text-decoration:none}
 .log-type{flex:none;font-size:12px;font-weight:600;color:var(--accent);background:var(--tint);border-radius:999px;padding:3px 10px}
 .log-msg{flex:1;min-width:0;font-size:13.5px;overflow-wrap:anywhere}
 .log-user{flex:none;font-family:var(--mono);font-size:11.5px;color:var(--ink-3)}
-/* ===================== Cookie 管理（平台行卡片） ===================== */
-.ck-list{display:flex;flex-direction:column;gap:8px}
-.ck-row{border:1px solid var(--line);border-radius:var(--radius-s);background:var(--surface);transition:border-color .18s ease,box-shadow .18s ease}
-.ck-row:hover{border-color:var(--line-strong);box-shadow:0 2px 6px rgba(24,28,32,.05)}
-[data-theme="dark"] .ck-row:hover{box-shadow:0 2px 6px rgba(0,0,0,.35)}
-.ck-row.is-set{background:linear-gradient(180deg,color-mix(in srgb,var(--tint) 42%,var(--surface)),var(--surface) 52%)}
-.ck-row.is-open{border-color:var(--accent)}
-.ck-head{display:flex;align-items:center;gap:14px;padding:12px 14px;min-height:62px}
-.ck-id{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
-.ck-name-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.ck-name{font-size:14.5px;font-weight:650;letter-spacing:-.1px;line-height:1.3}
-.ck-meta{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:12.5px;color:var(--ink-2)}
-.ck-meta .sep{width:3px;height:3px;border-radius:50%;background:var(--ink-3);flex:none}
-.ck-mask{font-family:var(--mono);font-size:11.5px;color:var(--ink-2);background:var(--surface-2);border:1px solid var(--line);border-radius:5px;padding:0 5px}
+/* ===================== Cookie 管理（平台卡片网格 + 弹窗编辑） ===================== */
+.ck-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.ck-search{position:relative;flex:1 1 190px;max-width:250px;min-width:0}
+.ck-search svg{position:absolute;left:11px;top:50%;transform:translateY(-50%);width:14px;height:14px;fill:none;stroke:var(--ink-3);stroke-width:1.8;stroke-linecap:round;pointer-events:none}
+.ck-search .text-input{height:36px;font-size:13px;padding:0 12px 0 32px;border-radius:9px}
+.ck-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(212px,1fr));gap:10px}
+.ck-card{display:flex;flex-direction:column;padding:12px 12px 10px;background:var(--surface);border:1px solid var(--line);border-radius:12px;cursor:pointer;transition:border-color .18s ease,box-shadow .18s ease,transform .18s ease}
+.ck-card:hover{border-color:var(--line-strong);box-shadow:0 4px 14px rgba(24,28,32,.07);transform:translateY(-1px)}
+[data-theme="dark"] .ck-card:hover{box-shadow:0 4px 14px rgba(0,0,0,.4)}
+.ck-card:focus-within{border-color:color-mix(in srgb,var(--accent) 40%,var(--line))}
+.ck-card.is-set{border-color:color-mix(in srgb,var(--accent) 22%,var(--line))}
+.ck-card.is-set:hover{border-color:color-mix(in srgb,var(--accent) 46%,var(--line))}
+.ck-top{display:flex;align-items:center;gap:9px;min-width:0}
+/* 卡片图标：品牌色 + 单字标识（不引入外部 logo，避免额外请求与版权问题） */
+.ck-icon{width:32px;height:32px;flex:none;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;line-height:1;background:color-mix(in srgb,var(--ck-brand) 14%,transparent);color:var(--ck-brand)}
+[data-theme="dark"] .ck-icon{background:color-mix(in srgb,var(--ck-brand) 20%,transparent);color:color-mix(in srgb,var(--ck-brand) 74%,#fff)}
+.ck-name{flex:1;min-width:0;font-size:13.5px;font-weight:650;letter-spacing:-.1px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ck-desc{margin-top:9px;font-size:12px;line-height:1.55;color:var(--ink-2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:37px}
+.ck-card-foot{display:flex;align-items:center;gap:8px;margin-top:10px;padding-top:8px;border-top:1px solid var(--line)}
+.ck-foot-meta{flex:1;min-width:0;font-size:11.5px;color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ck-foot-meta.is-set{font-family:var(--mono);font-size:11px}
+.ck-acts{display:flex;align-items:center;gap:2px;flex:none;margin-right:-4px}
+.ck-act{width:28px;height:28px;border-radius:7px;border:1px solid transparent;display:inline-flex;align-items:center;justify-content:center;color:var(--ink-3);transition:color .15s ease,background .15s ease,border-color .15s ease}
+.ck-act svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ck-act:hover{color:var(--ink);background:var(--surface-2);border-color:var(--line)}
+.ck-act--danger:hover{color:var(--bad);background:color-mix(in srgb,var(--bad) 8%,transparent);border-color:color-mix(in srgb,var(--bad) 26%,transparent)}
 .state{display:inline-flex;align-items:center;gap:5px;height:21px;padding:0 8px;border-radius:999px;font-size:11.5px;font-weight:600;border:1px solid transparent;white-space:nowrap;line-height:1}
 .state i{width:5px;height:5px;border-radius:50%;background:currentColor;flex:none}
 .state--off{background:var(--surface-2);border-color:var(--line);color:var(--ink-2)}
 .state--on{background:var(--tint);color:var(--accent-strong)}
 [data-theme="dark"] .state--on{color:var(--accent)}
-.state--hint{background:transparent;border-color:var(--line-strong);color:var(--ink-2)}
-.btn-edit{flex:none;display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 13px;border:1px solid color-mix(in srgb,var(--accent) 36%,var(--line));border-radius:9px;background:transparent;color:var(--accent-strong);font-size:12.5px;font-weight:600;transition:background .18s ease,border-color .18s ease,color .18s ease}
-[data-theme="dark"] .btn-edit{color:var(--accent)}
-.btn-edit svg{width:14px;height:14px;flex:none;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-.btn-edit:hover,.btn-edit[aria-expanded="true"]{background:var(--tint);border-color:var(--accent)}
-.ck-body{display:grid;grid-template-rows:0fr;transition:grid-template-rows .3s cubic-bezier(.16,1,.3,1)}
-.ck-row.is-open .ck-body{grid-template-rows:1fr}
-.ck-body>div{overflow:hidden}
-.ck-editor{padding:0 14px}
-.ck-row.is-open .ck-editor{padding:14px;border-top:1px dashed var(--line)}
-.ck-editor label{display:block;font-size:12.5px;font-weight:600;color:var(--ink-2);margin-bottom:7px}
+.state--warn{background:color-mix(in srgb,var(--warn) 12%,transparent);border-color:color-mix(in srgb,var(--warn) 30%,transparent);color:var(--warn)}
 .ck-input{width:100%;min-height:92px;padding:10px 12px;background:var(--surface-2);border:1px solid var(--line);border-radius:8px;color:var(--ink);font:12.5px/1.6 var(--mono);resize:vertical;transition:border-color .18s ease,background .18s ease,box-shadow .18s ease}
-.ck-input::placeholder{color:var(--ink-3)}
+.ck-input::placeholder{color:var(--ink-2);opacity:.82}
 .ck-input:focus{outline:none;border-color:var(--accent);background:var(--surface);box-shadow:0 0 0 3px var(--tint)}
-.ck-help{margin-top:7px;font-size:12px;color:var(--ink-2);line-height:1.6}
-.ck-actions{display:flex;align-items:center;gap:9px;margin-top:11px;flex-wrap:wrap}
+.ck-help{margin-top:8px;font-size:12px;color:var(--ink-2);line-height:1.6}
 .ck-btn{height:36px;padding:0 14px;border-radius:8px;font-size:12.5px;font-weight:600;border:1px solid transparent;transition:background .18s ease,border-color .18s ease,color .18s ease}
 .ck-btn--primary{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
 .ck-btn--primary:hover{background:var(--accent-strong);border-color:var(--accent-strong)}
 .ck-btn--ghost{background:transparent;border-color:var(--line-strong);color:var(--ink-2)}
 .ck-btn--ghost:hover{background:var(--surface-2);color:var(--ink)}
-.ck-danger{margin-left:auto;padding:6px 4px;font-size:12.5px;font-weight:600;color:var(--bad);text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--bad) 38%,transparent);text-underline-offset:3px}
+.ck-danger{padding:6px 4px;font-size:12.5px;font-weight:600;color:var(--bad);text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--bad) 38%,transparent);text-underline-offset:3px}
 .ck-danger:hover{text-decoration-color:var(--bad)}
 .ck-foot{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:12px;color:var(--ink-3);line-height:1.7}
+/* ---------- Cookie 编辑弹窗 ---------- */
+.modal--cookie{width:min(560px,100%);max-height:calc(100vh - 40px);overflow:auto}
+.ck-modal-id{display:flex;align-items:center;gap:10px;min-width:0}
+.ck-modal-name{font-size:15.5px;font-weight:650;line-height:1.3;letter-spacing:-.1px}
+.ck-modal-sub{display:flex;align-items:center;gap:7px;margin-top:4px;font-size:11.5px;color:var(--ink-3)}
+.ck-x{width:32px;height:32px;margin:-4px -6px 0 0;flex:none;border-radius:9px;border:1px solid transparent;display:inline-flex;align-items:center;justify-content:center;color:var(--ink-3);transition:color .15s ease,background .15s ease,border-color .15s ease}
+.ck-x:hover{color:var(--ink);background:var(--surface-2);border-color:var(--line)}
+.ck-x svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round}
+.ck-field-label{display:block;font-size:12.5px;font-weight:600;color:var(--ink-2);margin-bottom:7px}
+.modal--cookie .ck-input{min-height:124px;max-height:44vh}
+.modal-foot .ck-danger{margin-right:auto;align-self:center}
 /* ===================== 一键复制输入框（MCP 链接 / 配置片段） ===================== */
 .copy-row{position:relative;display:flex}
 .copy-row .text-input{padding-right:70px}
@@ -211,9 +223,13 @@ a{color:var(--accent);text-decoration:none}
   .primary-btn{flex:1;min-width:0}
   .url-row{flex-wrap:wrap}
   .url-label{flex:0 0 100%}
-  .ck-head{flex-wrap:wrap;gap:10px}
-  .btn-edit{width:100%;justify-content:center;height:38px}
-  .ck-head .ck-id{flex:0 0 100%}
+  .ck-grid{grid-template-columns:1fr;gap:8px}
+  .ck-card{padding:11px 11px 9px}
+  .ck-desc{min-height:0}
+  .ck-search{flex:1 1 100%;max-width:none}
+  .ck-toolbar > .hint{display:none}
+  .ck-modal-id .ck-modal-name{font-size:15px}
+  .modal--cookie{padding:18px}
 }
 </style>
 </head>
@@ -324,8 +340,16 @@ a{color:var(--accent);text-decoration:none}
           <h3>Cookie 管理</h3>
           <span class="chip" id="cookieSavedCount">—</span>
         </div>
-        <p class="hint" style="margin-bottom:16px">保存平台登录态后，解析时会自动携带 Cookie：B 站位图可解锁 1080P/4K，小红书未登录容易被跳转到登录页导致解析失败。Cookie 仅存储在服务端数据目录，不会出现在浏览器本地。</p>
-        <div class="ck-list" id="cookieList"></div>
+        <p class="hint" style="margin-bottom:14px">保存平台登录态后，解析时会自动携带 Cookie：B 站位图可解锁 1080P/4K，小红书未登录容易被跳转到登录页导致解析失败。Cookie 仅存储在服务端数据目录，不会出现在浏览器本地。</p>
+        <div class="ck-toolbar">
+          <div class="ck-search">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+            <input class="text-input" id="cookieSearch" type="search" autocomplete="off" placeholder="搜索平台" aria-label="搜索平台">
+          </div>
+          <span class="hint" style="margin-left:auto">点击卡片编辑 Cookie</span>
+        </div>
+        <div class="ck-grid" id="cookieList"></div>
+        <div class="empty" id="cookieEmpty" hidden>没有匹配的平台</div>
         <p class="ck-foot">共 <span id="cookieTotal">—</span> 个平台 · 已配置的排在最前 · Cookie 保存在服务端 <span class="mono">data/platform_cookies.json</span></p>
       </section>
     </div>
@@ -405,6 +429,35 @@ a{color:var(--accent);text-decoration:none}
 
 <div class="toast" id="toast" role="status" hidden></div>
 
+<!-- Cookie 编辑弹窗：点击卡片打开，Esc / 点遮罩关闭 -->
+<div class="modal-mask" id="cookieModal" hidden>
+  <div class="modal modal--cookie" role="dialog" aria-modal="true" aria-labelledby="ckModalTitle" aria-describedby="ckModalHelp">
+    <div class="modal-head" style="align-items:flex-start;margin-bottom:16px">
+      <div class="ck-modal-id">
+        <span class="ck-icon" id="ckModalIcon" aria-hidden="true"></span>
+        <div>
+          <div class="ck-modal-name" id="ckModalTitle">平台</div>
+          <div class="ck-modal-sub">
+            <span class="state state--off" id="ckModalState"></span>
+            <span id="ckModalMeta"></span>
+          </div>
+        </div>
+      </div>
+      <button class="ck-x" id="ckModalClose" type="button" aria-label="关闭">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <label class="ck-field-label" for="ckModalInput">Cookie 字符串</label>
+    <textarea class="ck-input" id="ckModalInput" rows="6" spellcheck="false" autocomplete="off"></textarea>
+    <p class="ck-help" id="ckModalHelp"></p>
+    <div class="modal-foot">
+      <button class="ck-danger" id="ckModalClear" type="button">清除 Cookie</button>
+      <button class="ck-btn ck-btn--ghost" id="ckModalCancel" type="button">取消</button>
+      <button class="ck-btn ck-btn--primary" id="ckModalSave" type="button">保存</button>
+    </div>
+  </div>
+</div>
+
 <script>
 'use strict';
 var LS_THEME='pv_theme', LS_HIST='pv_history';
@@ -437,7 +490,7 @@ var SOURCES=[
   {v:'Twitter',n:'Twitter/X',d:['twitter.com','x.com','t.co','mobile.twitter.com']}
 ];
 
-var state={mode:'share',view:'home',parsing:false,lastData:null,cookies:{},openCookie:null,history:[]};
+var state={mode:'share',view:'home',parsing:false,lastData:null,cookies:{},modalSource:null,ckQuery:'',history:[]};
 function $(id){ return document.getElementById(id); }
 function esc(s){ var d=document.createElement('div'); d.textContent=s==null?'':String(s); return d.innerHTML; }
 function handle401(){
@@ -784,10 +837,35 @@ function renderLogs(events){
   });
 }
 
-/* ===================== Cookie 管理（平台行卡片 + 行内编辑） ===================== */
+/* ===================== Cookie 管理（平台卡片网格 + 弹窗编辑） ===================== */
 var COOKIE_PRI=['BiliBili','RedBook','QQVideo','WeiBo'];
 /* 需要登录态才稳定的平台，未配置时给一个「建议配置」提示 */
 var COOKIE_HINT=['RedBook'];
+/* 卡片图标：品牌色 + 单字标识，避免引入外部 logo 造成额外请求 */
+var CK_BRAND={
+  DouYin:['#FE2C55','抖'],KuaiShou:['#FF5000','快'],RedBook:['#FF2442','红'],
+  BiliBili:['#FB7299','B'],WeiBo:['#E6162D','微'],WeiShi:['#FF6A00','视'],
+  XiGua:['#F04142','西'],ZuiYou:['#E8A800','最'],LiShiPin:['#D32F2F','梨'],
+  HaoKan:['#2A6AF3','好'],HuYa:['#FF7A00','虎'],AcFun:['#FD4C5B','A'],
+  QQVideo:['#F97316','腾'],Sohu:['#E6472B','搜'],CCTV:['#C4272E','央'],
+  PiPiXia:['#F5511E','虾'],PiPiGaoXiao:['#FF5B29','搞'],QuanMin:['#2932E1','度'],
+  QuanMinKGe:['#0FBFA6','K'],SixRoom:['#E4007F','六'],MeiPai:['#FF4D6D','美'],
+  DouPai:['#FF7043','逗'],XinPianChang:['#6B7280','新'],LvZhou:['#2FA96C','绿'],
+  Twitter:['#1D9BF0','X']
+};
+var ICON_PEN='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+var ICON_TRASH='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/></svg>';
+/* 搜索别名：常用简称优先命中（B站 / 小破站 / xhs 等） */
+var CK_ALIAS={
+  BiliBili:'b站 小破站 bilibili',
+  RedBook:'xhs 红薯 小红书',
+  DouYin:'dy 抖音',
+  KuaiShou:'ks 快手',
+  WeiBo:'wb 微博',
+  QQVideo:'腾讯视频 企鹅',
+  AcFun:'a站 acfun',
+  Twitter:'推特 twitter x'
+};
 var COOKIE_PLACEHOLDER={
   DouYin:'ttwid=…; sessionid=…',
   RedBook:'a1=…; web_session=…',
@@ -826,13 +904,17 @@ function cookieOrder(){
     return 0;
   });
 }
-/* Cookie 打码摘要：首个键名 + 尾部 4 位，用于一眼区分是哪份 Cookie */
+/* Cookie 打码摘要：首个键名 + 末段值的尾部 4 位，用于一眼区分是哪份 Cookie */
 function cookieMask(cookie){
-  var first=String(cookie).split(';')[0].trim();
+  var s=String(cookie||'').trim();
+  var pairs=s.split(';');
+  var first=pairs[0].trim();
   var eq=first.indexOf('=');
   var key=eq>0?first.slice(0,eq):first.slice(0,12);
-  var tail=String(cookie).trim().slice(-4);
-  return key+'=••••'+tail;
+  var last=pairs[pairs.length-1].trim();
+  var lv=last.indexOf('=')>0?last.slice(last.indexOf('=')+1):last;
+  var tail=lv.slice(-4).replace(/[=;]+/g,'');
+  return key+'=••••'+(tail||'·');
 }
 function cookieCount(){
   return Object.keys(state.cookies).filter(function(k){ return !!state.cookies[k]; }).length;
@@ -853,108 +935,147 @@ function normCookies(raw){
   });
   return out;
 }
+function brandFor(s){
+  return CK_BRAND[s.v]||['#6B7280',String(s.n).charAt(0)];
+}
+function sourceByKey(key){
+  var want=String(key||'').toLowerCase();
+  for(var i=0;i<SOURCES.length;i++){
+    if(cookieKey(SOURCES[i])===want) return SOURCES[i];
+  }
+  return null;
+}
+function statePill(isSet,hint){
+  var el=document.createElement('span');
+  if(isSet){
+    el.className='state state--on';
+    el.appendChild(document.createElement('i'));
+    el.appendChild(document.createTextNode('已配置'));
+  }else if(hint){
+    el.className='state state--warn';
+    el.textContent='建议配置';
+  }else{
+    el.className='state state--off';
+    el.textContent='未配置';
+  }
+  return el;
+}
 function renderCookiePanel(){
   var box=$('cookieList');
+  if(!box) return;
   var n=cookieCount();
   $('cookieSavedCount').textContent=n+' / '+SOURCES.length;
+  var q=String(state.ckQuery||'').trim().toLowerCase();
+  var list=cookieOrder().filter(function(s){
+    if(!q) return true;
+    return String(s.n).toLowerCase().indexOf(q)!==-1 ||
+      String(s.v).toLowerCase().indexOf(q)!==-1 ||
+      s.d.join(' ').indexOf(q)!==-1 ||
+      String(CK_ALIAS[s.v]||'').indexOf(q)!==-1;
+  });
   box.innerHTML='';
   var frag=document.createDocumentFragment();
-  cookieOrder().forEach(function(s){
-    frag.appendChild(buildCookieRow(s,state.cookies[cookieKey(s)]||''));
+  list.forEach(function(s){
+    frag.appendChild(buildCookieCard(s,state.cookies[cookieKey(s)]||''));
   });
   box.appendChild(frag);
+  $('cookieEmpty').hidden=list.length>0;
 }
-function buildCookieRow(s,val){
+function buildCookieCard(s,val){
   var isSet=!!val;
-  var open=state.openCookie===s.v;
-  var row=document.createElement('article');
-  row.className='ck-row'+(isSet?' is-set':'')+(open?' is-open':'');
-  row.setAttribute('data-key',s.v);
+  var brand=brandFor(s);
+  var card=document.createElement('article');
+  card.className='ck-card'+(isSet?' is-set':'');
+  card.setAttribute('data-key',cookieKey(s));
 
-  var head=document.createElement('div'); head.className='ck-head';
-  var idBox=document.createElement('div'); idBox.className='ck-id';
-  var nameLine=document.createElement('div'); nameLine.className='ck-name-line';
+  var top=document.createElement('div'); top.className='ck-top';
+  var icon=document.createElement('span'); icon.className='ck-icon';
+  icon.style.setProperty('--ck-brand',brand[0]);
+  icon.textContent=brand[1];
+  icon.setAttribute('aria-hidden','true');
   var name=document.createElement('span'); name.className='ck-name'; name.textContent=s.n;
-  var st=document.createElement('span'); st.className='state '+(isSet?'state--on':'state--off');
-  st.appendChild(document.createElement('i'));
-  st.appendChild(document.createTextNode(isSet?'已配置':'未配置'));
-  nameLine.appendChild(name); nameLine.appendChild(st);
-  if(!isSet && COOKIE_HINT.indexOf(s.v)!==-1){
-    var hint=document.createElement('span'); hint.className='state state--hint';
-    hint.textContent='建议配置'; nameLine.appendChild(hint);
-  }
+  top.appendChild(icon); top.appendChild(name);
+  top.appendChild(statePill(isSet,COOKIE_HINT.indexOf(s.v)!==-1));
 
-  var meta=document.createElement('div'); meta.className='ck-meta';
+  /* 描述优先用该平台的 Cookie 提示，没有提示的退回「支持域名」，避免整屏重复文案 */
+  var desc=document.createElement('p'); desc.className='ck-desc';
+  desc.textContent=COOKIE_TIPS[s.v]||('支持域名 '+s.d.slice(0,2).join(' · '));
+
+  var foot=document.createElement('div'); foot.className='ck-card-foot';
+  var meta=document.createElement('span');
+  meta.className='ck-foot-meta'+(isSet?' is-set':'');
+  meta.textContent=isSet?cookieMask(val):'点击配置';
+  if(isSet) meta.title='已保存 '+val.length+' 个字符';
+  var acts=document.createElement('div'); acts.className='ck-acts';
+  var btnEdit=document.createElement('button');
+  btnEdit.type='button'; btnEdit.className='ck-act';
+  btnEdit.setAttribute('aria-label','编辑 '+s.n+' 的 Cookie');
+  btnEdit.innerHTML=ICON_PEN;
+  btnEdit.addEventListener('click',function(ev){ ev.stopPropagation(); openCookieModal(s); });
+  acts.appendChild(btnEdit);
   if(isSet){
-    var len=document.createElement('span'); len.textContent='已保存 · '+val.length+' 字符';
-    var sep=document.createElement('span'); sep.className='sep';
-    var mask=document.createElement('span'); mask.className='ck-mask'; mask.textContent=cookieMask(val);
-    meta.appendChild(len); meta.appendChild(sep); meta.appendChild(mask);
-  }else{
-    var anon=document.createElement('span'); anon.textContent='使用默认游客身份访问';
-    meta.appendChild(anon);
+    var btnClear=document.createElement('button');
+    btnClear.type='button'; btnClear.className='ck-act ck-act--danger';
+    btnClear.setAttribute('aria-label','清除 '+s.n+' 的 Cookie');
+    btnClear.innerHTML=ICON_TRASH;
+    btnClear.addEventListener('click',function(ev){ ev.stopPropagation(); askClearCookie(s); });
+    acts.appendChild(btnClear);
   }
-  idBox.appendChild(nameLine); idBox.appendChild(meta);
+  foot.appendChild(meta); foot.appendChild(acts);
 
-  var btn=document.createElement('button');
-  btn.type='button'; btn.className='btn-edit';
-  btn.setAttribute('aria-expanded',open?'true':'false');
-  btn.setAttribute('aria-controls','ckEd-'+s.v);
-  btn.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>'+(open?'收起':'编辑');
-  btn.addEventListener('click',function(){ toggleCookieEditor(s.v); });
-  head.appendChild(idBox); head.appendChild(btn);
-  row.appendChild(head);
-
-  /* 编辑区按需构建：默认折叠，展开时才创建 textarea，避免一次性塞入 26 份 Cookie */
-  var body=document.createElement('div'); body.className='ck-body'; body.id='ckEd-'+s.v;
-  var inner=document.createElement('div');
-  if(open) inner.appendChild(buildCookieEditor(s,val));
-  body.appendChild(inner);
-  row.appendChild(body);
-  return row;
+  card.appendChild(top); card.appendChild(desc); card.appendChild(foot);
+  /* 整卡可点：键盘用户走右上角铅笔按钮，避免嵌套按钮的语义问题 */
+  card.addEventListener('click',function(){ openCookieModal(s); });
+  return card;
 }
-function buildCookieEditor(s,val){
-  var ed=document.createElement('div'); ed.className='ck-editor';
-  var lab=document.createElement('label');
-  lab.setAttribute('for','ckIn-'+s.v); lab.textContent='Cookie 字符串';
-  var ta=document.createElement('textarea');
-  ta.className='ck-input'; ta.id='ckIn-'+s.v; ta.rows=4; ta.spellcheck=false;
-  ta.placeholder=COOKIE_PLACEHOLDER[s.v]||'整串 Cookie，例如 k1=v1; k2=v2';
+/* ---------- 编辑弹窗 ---------- */
+function openCookieModal(s){
+  var m=$('cookieModal');
+  if(!m) return;
+  var key=cookieKey(s), val=state.cookies[key]||'';
+  var brand=brandFor(s);
+  state.modalSource=key;
+
+  var icon=$('ckModalIcon');
+  icon.style.setProperty('--ck-brand',brand[0]);
+  icon.textContent=brand[1];
+  $('ckModalTitle').textContent=s.n;
+
+  var pill=statePill(!!val,COOKIE_HINT.indexOf(s.v)!==-1);
+  var st=$('ckModalState');
+  st.className=pill.className;
+  st.innerHTML=pill.innerHTML;
+  $('ckModalMeta').textContent=val?('已保存 '+val.length+' 个字符'):'使用默认游客身份';
+
+  var ta=$('ckModalInput');
   ta.value=val;
-  var help=document.createElement('p'); help.className='ck-help';
-  help.textContent=COOKIE_TIPS[s.v]||'浏览器 F12 › 网络 › 任一请求 › 请求头 Cookie 整段复制，保留分号。';
-  /* Esc 收起编辑区，符合「临时面板」的键盘直觉 */
-  ta.addEventListener('keydown',function(ev){
-    if(ev.key==='Escape'){ ev.stopPropagation(); closeCookieEditor(); }
+  ta.placeholder=COOKIE_PLACEHOLDER[s.v]||'整串 Cookie，例如 k1=v1; k2=v2';
+  $('ckModalHelp').textContent=COOKIE_TIPS[s.v]||'浏览器 F12 › 网络 › 任一请求 › 请求头 Cookie 整段复制，保留分号。';
+  $('ckModalClear').hidden=!val;
+
+  m.hidden=false;
+  document.body.style.overflow='hidden';
+  /* 先同步聚焦（弹窗已可见），光标定位放到下一帧，避免部分浏览器选中失败 */
+  try{ ta.focus(); }catch(e){}
+  requestAnimationFrame(function(){
+    try{ ta.setSelectionRange(ta.value.length,ta.value.length); }catch(e){}
   });
-  var acts=document.createElement('div'); acts.className='ck-actions';
-  var save=document.createElement('button');
-  save.type='button'; save.className='ck-btn ck-btn--primary'; save.textContent='保存';
-  save.addEventListener('click',function(){ submitCookie(cookieKey(s),ta.value); });
-  var cancel=document.createElement('button');
-  cancel.type='button'; cancel.className='ck-btn ck-btn--ghost'; cancel.textContent='取消';
-  cancel.addEventListener('click',function(){ closeCookieEditor(); });
-  acts.appendChild(save); acts.appendChild(cancel);
-  if(val){
-    var clr=document.createElement('button');
-    clr.type='button'; clr.className='ck-danger'; clr.textContent='清除 Cookie';
-    clr.addEventListener('click',function(){ submitCookie(cookieKey(s),''); });
-    acts.appendChild(clr);
-  }
-  ed.appendChild(lab); ed.appendChild(ta); ed.appendChild(help); ed.appendChild(acts);
-  return ed;
 }
-function toggleCookieEditor(key){
-  state.openCookie = state.openCookie===key ? null : key;
-  renderCookiePanel();
-  if(state.openCookie){
-    var ta=$('ckIn-'+key);
-    if(ta){ ta.focus(); try{ ta.setSelectionRange(ta.value.length,ta.value.length); }catch(e){} }
+function closeCookieModal(){
+  var m=$('cookieModal');
+  if(!m || m.hidden) return;
+  m.hidden=true;
+  document.body.style.overflow='';
+  var key=state.modalSource;
+  state.modalSource=null;
+  if(key){
+    var back=document.querySelector('.ck-card[data-key="'+key+'"] .ck-act');
+    if(back){ try{ back.focus(); }catch(e){} }
   }
 }
-function closeCookieEditor(){
-  state.openCookie=null;
-  renderCookiePanel();
+function askClearCookie(s){
+  if(!window.confirm('确定清除「'+s.n+'」的 Cookie？清除后解析会回到游客身份。')) return;
+  submitCookie(cookieKey(s),'');
 }
 async function submitCookie(source,cookie){
   var key=String(source||'').toLowerCase();
@@ -963,8 +1084,13 @@ async function submitCookie(source,cookie){
   try{ await apiPost('/api/settings/cookies',{source:key,cookie:val}); }
   catch(e){ toast(e.msg,'bad'); return; }
   if(val) state.cookies[key]=val; else delete state.cookies[key];
-  state.openCookie=null;
+  var modalOpen=!$('cookieModal').hidden;
   renderCookiePanel();
+  if(modalOpen){ closeCookieModal(); }
+  else{
+    var back=document.querySelector('.ck-card[data-key="'+key+'"] .ck-act');
+    if(back){ try{ back.focus(); }catch(e){} }
+  }
   toast(val?'Cookie 已保存，解析时将自动携带':(sourceName(key)+' 的 Cookie 已清除'),'ok');
 }
 
@@ -1048,6 +1174,42 @@ function bindEvents(){
   });
   $('btnRefreshLogs').addEventListener('click',loadLogs);
   setInterval(function(){ if(state.view==='logs' && !document.hidden) loadLogs(); },10000);
+
+  /* ---------- Cookie 卡片搜索与编辑弹窗 ---------- */
+  $('cookieSearch').addEventListener('input',function(){
+    state.ckQuery=this.value;
+    renderCookiePanel();
+  });
+  var ckModal=$('cookieModal');
+  ckModal.addEventListener('click',function(ev){ if(ev.target===ckModal) closeCookieModal(); });
+  $('ckModalClose').addEventListener('click',closeCookieModal);
+  $('ckModalCancel').addEventListener('click',closeCookieModal);
+  $('ckModalSave').addEventListener('click',function(){
+    submitCookie(state.modalSource,$('ckModalInput').value);
+  });
+  $('ckModalClear').addEventListener('click',function(){
+    var s=sourceByKey(state.modalSource);
+    if(s) askClearCookie(s);
+  });
+  /* Ctrl / Cmd + Enter 直接保存，省一次鼠标移动 */
+  $('ckModalInput').addEventListener('keydown',function(ev){
+    if(ev.key==='Enter' && (ev.ctrlKey||ev.metaKey)){
+      ev.preventDefault();
+      submitCookie(state.modalSource,this.value);
+    }
+  });
+  /* Esc 关闭；Tab 在弹窗内循环，避免焦点跑到背景页面 */
+  ckModal.addEventListener('keydown',function(ev){
+    if(ev.key==='Escape'){ ev.preventDefault(); closeCookieModal(); return; }
+    if(ev.key!=='Tab') return;
+    var f=[].slice.call(ckModal.querySelectorAll('textarea,button')).filter(function(el){
+      return !el.hidden && !el.disabled && el.offsetParent!==null;
+    });
+    if(!f.length) return;
+    var first=f[0], last=f[f.length-1];
+    if(ev.shiftKey && document.activeElement===first){ ev.preventDefault(); last.focus(); }
+    else if(!ev.shiftKey && document.activeElement===last){ ev.preventDefault(); first.focus(); }
+  });
   $('btnSaveSettings').addEventListener('click',saveCredentials);
   $('btnLogout').addEventListener('click',function(){
     fetch('/logout',{method:'POST',credentials:'same-origin'}).catch(function(){});
