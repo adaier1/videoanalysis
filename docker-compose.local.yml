@@ -10,7 +10,9 @@ services:
     restart: unless-stopped
 
     ports:
-      - "8000:8000"
+      # 宿主端口可用 PV_PORT 覆盖：Windows 下 8000 常落在 WinNAT 保留段，映射会失败
+      # 例：PV_PORT=8080 docker compose -f docker-compose.local.yml up -d
+      - "${PV_PORT:-8000}:8000"
 
     volumes:
       - ./data:/app/data

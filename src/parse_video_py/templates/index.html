@@ -159,6 +159,7 @@ a{color:var(--accent);text-decoration:none}
 .ck-icon.is-dim{background:color-mix(in srgb,var(--ink-3) 9%,var(--surface-2))}
 .ck-icon.is-dim img{filter:grayscale(1);opacity:.5}
 .ck-icon.ck-icon--mk{background:color-mix(in srgb,var(--ck-brand) 14%,transparent);color:var(--ck-brand)}
+.ck-icon--mk.is-dim{filter:grayscale(1);opacity:.55}
 [data-theme="dark"] .ck-icon.ck-icon--mk{background:color-mix(in srgb,var(--ck-brand) 20%,transparent);color:color-mix(in srgb,var(--ck-brand) 74%,#fff)}
 .ck-name{flex:1;min-width:0;font-size:13.5px;font-weight:650;letter-spacing:-.1px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ck-desc{margin-top:9px;font-size:12px;line-height:1.55;color:var(--ink-2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:37px}
@@ -947,21 +948,26 @@ function brandFor(s){
 /* 图标：优先用同包托管的平台站点图标（/assets/icons/<平台>.png），
    取不到时回退到品牌色单字，避免出现裂图 */
 var CK_ICON_BASE='/assets/icons/';
+/* 未收录官方图标的平台（对应 scripts/fetch_platform_icons.py 的 KNOWN_MISSING）：
+   直接画单字，省掉每次加载一条 404 */
+var CK_NO_ICON=['LvZhou'];
+function paintMonogram(el,brand,isSet){
+  el.className='ck-icon ck-icon--mk'+(isSet?'':' is-dim');
+  el.innerHTML='';
+  el.textContent=brand[1];
+}
 function fillIcon(el,s,isSet){
   var brand=brandFor(s);
   el.innerHTML='';
   el.className='ck-icon'+(isSet?'':' is-dim');
   el.style.setProperty('--ck-brand',brand[0]);
+  if(CK_NO_ICON.indexOf(s.v)!==-1){ paintMonogram(el,brand,isSet); return el; }
   var img=document.createElement('img');
   img.src=CK_ICON_BASE+cookieKey(s)+'.png';
   img.alt='';
   img.width=32; img.height=32;
   img.decoding='async';
-  img.addEventListener('error',function(){
-    el.className='ck-icon ck-icon--mk';
-    el.innerHTML='';
-    el.textContent=brand[1];
-  });
+  img.addEventListener('error',function(){ paintMonogram(el,brand,isSet); });
   el.appendChild(img);
   return el;
 }
