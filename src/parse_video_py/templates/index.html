@@ -151,9 +151,15 @@ a{color:var(--accent);text-decoration:none}
 .ck-card.is-set{border-color:color-mix(in srgb,var(--accent) 22%,var(--line))}
 .ck-card.is-set:hover{border-color:color-mix(in srgb,var(--accent) 46%,var(--line))}
 .ck-top{display:flex;align-items:center;gap:9px;min-width:0}
-/* 卡片图标：品牌色 + 单字标识（不引入外部 logo，避免额外请求与版权问题） */
-.ck-icon{width:32px;height:32px;flex:none;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;line-height:1;background:color-mix(in srgb,var(--ck-brand) 14%,transparent);color:var(--ck-brand)}
-[data-theme="dark"] .ck-icon{background:color-mix(in srgb,var(--ck-brand) 20%,transparent);color:color-mix(in srgb,var(--ck-brand) 74%,#fff)}
+/* 卡片图标：平台真实站点图标（本地打包，离线可用）；未配置时置灰 */
+.ck-icon{position:relative;width:32px;height:32px;flex:none;border-radius:9px;overflow:hidden;background:var(--surface-2);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;line-height:1;color:var(--ink-2)}
+.ck-icon::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px rgba(24,28,32,.08);pointer-events:none}
+[data-theme="dark"] .ck-icon::after{box-shadow:inset 0 0 0 1px rgba(255,255,255,.09)}
+.ck-icon img{width:100%;height:100%;object-fit:contain;display:block}
+.ck-icon.is-dim{background:color-mix(in srgb,var(--ink-3) 9%,var(--surface-2))}
+.ck-icon.is-dim img{filter:grayscale(1);opacity:.5}
+.ck-icon.ck-icon--mk{background:color-mix(in srgb,var(--ck-brand) 14%,transparent);color:var(--ck-brand)}
+[data-theme="dark"] .ck-icon.ck-icon--mk{background:color-mix(in srgb,var(--ck-brand) 20%,transparent);color:color-mix(in srgb,var(--ck-brand) 74%,#fff)}
 .ck-name{flex:1;min-width:0;font-size:13.5px;font-weight:650;letter-spacing:-.1px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ck-desc{margin-top:9px;font-size:12px;line-height:1.55;color:var(--ink-2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:37px}
 .ck-card-foot{display:flex;align-items:center;gap:8px;margin-top:10px;padding-top:8px;border-top:1px solid var(--line)}
@@ -938,6 +944,27 @@ function normCookies(raw){
 function brandFor(s){
   return CK_BRAND[s.v]||['#6B7280',String(s.n).charAt(0)];
 }
+/* 图标：优先用同包托管的平台站点图标（/assets/icons/<平台>.png），
+   取不到时回退到品牌色单字，避免出现裂图 */
+var CK_ICON_BASE='/assets/icons/';
+function fillIcon(el,s,isSet){
+  var brand=brandFor(s);
+  el.innerHTML='';
+  el.className='ck-icon'+(isSet?'':' is-dim');
+  el.style.setProperty('--ck-brand',brand[0]);
+  var img=document.createElement('img');
+  img.src=CK_ICON_BASE+cookieKey(s)+'.png';
+  img.alt='';
+  img.width=32; img.height=32;
+  img.decoding='async';
+  img.addEventListener('error',function(){
+    el.className='ck-icon ck-icon--mk';
+    el.innerHTML='';
+    el.textContent=brand[1];
+  });
+  el.appendChild(img);
+  return el;
+}
 function sourceByKey(key){
   var want=String(key||'').toLowerCase();
   for(var i=0;i<SOURCES.length;i++){
@@ -983,16 +1010,13 @@ function renderCookiePanel(){
 }
 function buildCookieCard(s,val){
   var isSet=!!val;
-  var brand=brandFor(s);
   var card=document.createElement('article');
   card.className='ck-card'+(isSet?' is-set':'');
   card.setAttribute('data-key',cookieKey(s));
 
   var top=document.createElement('div'); top.className='ck-top';
-  var icon=document.createElement('span'); icon.className='ck-icon';
-  icon.style.setProperty('--ck-brand',brand[0]);
-  icon.textContent=brand[1];
-  icon.setAttribute('aria-hidden','true');
+  var icon=document.createElement('span');
+  fillIcon(icon,s,isSet);
   var name=document.createElement('span'); name.className='ck-name'; name.textContent=s.n;
   top.appendChild(icon); top.appendChild(name);
   top.appendChild(statePill(isSet,COOKIE_HINT.indexOf(s.v)!==-1));
@@ -1033,12 +1057,9 @@ function openCookieModal(s){
   var m=$('cookieModal');
   if(!m) return;
   var key=cookieKey(s), val=state.cookies[key]||'';
-  var brand=brandFor(s);
   state.modalSource=key;
 
-  var icon=$('ckModalIcon');
-  icon.style.setProperty('--ck-brand',brand[0]);
-  icon.textContent=brand[1];
+  fillIcon($('ckModalIcon'),s,!!val);
   $('ckModalTitle').textContent=s.n;
 
   var pill=statePill(!!val,COOKIE_HINT.indexOf(s.v)!==-1);

@@ -6,6 +6,7 @@ from typing import Any, Dict, List
 
 from fastapi import Body, Depends, FastAPI, Form, HTTPException, Query, Request, status
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from fastapi_mcp import FastApiMCP
 from pydantic import BaseModel
@@ -32,6 +33,11 @@ def _get_templates_dir() -> str:
     raise FileNotFoundError("templates 目录未找到")
 
 
+def _get_icons_dir() -> Path:
+    """平台图标（站点 favicon 归一化后的 64px PNG），随包分发，无需联网。"""
+    return Path(__file__).parent / "templates" / "icons"
+
+
 app = FastAPI()
 
 # MCP 只暴露解析能力：Cookie / 账号 / 日志等管理接口绝不能变成 AI 可调用的工具
@@ -56,6 +62,15 @@ mcp = FastApiMCP(
 mcp.mount_http()
 
 templates = Jinja2Templates(directory=_get_templates_dir())
+
+# 平台图标是公开的品牌资源，直接静态托管（带 ETag，浏览器可长期缓存）；缺目录时不阻塞启动
+_icons_dir = _get_icons_dir()
+if _icons_dir.is_dir():
+    app.mount(
+        "/assets/icons",
+        StaticFiles(directory=str(_icons_dir), check_dir=False),
+        name="platform-icons",
+    )
 
 event_log.load()
 history_store.load()
